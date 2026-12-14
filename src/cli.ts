@@ -5,6 +5,7 @@ import { readClipboardText, readClipboardImage } from "./utils/clipboard.js";
 import { TerminalProtocol, ErrorCorrectionLevel } from "./types.js";
 import { detectTerminalCapabilities } from "./detector.js";
 import fs from "fs";
+import path from "path";
 
 async function readStdinText(): Promise<string> {
   return new Promise((resolve) => {
@@ -48,6 +49,15 @@ async function readStdinBuffer(): Promise<Buffer> {
   });
 }
 
+
+function pkgVersion(): string {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(path.dirname(fs.realpathSync(process.argv[1])), "..", "package.json"), "utf-8")).version;
+  } catch {
+    return "0.0.0";
+  }
+}
+
 async function main() {
   const program = new Command();
 
@@ -56,7 +66,7 @@ async function main() {
     .description(
       "High-fidelity inline QR code generator & decoder with terminal rendering supporting Kitty, iTerm2, Sixel, Half-Block Unicode, and Braille graphics."
     )
-    .version("1.1.0", "-v, --version", "Output the current version")
+    .version(pkgVersion(), "-v, --version", "Output the current version")
     .argument("[text]", "Text or URL to encode in QR code")
     .option(
       "-p, --protocol <protocol>",

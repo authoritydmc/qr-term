@@ -1,8 +1,40 @@
 import fs from "fs";
-import { PNG } from "pngjs";
-import jpeg from "jpeg-js";
-import jsQR from "jsqr";
+import { createRequire } from "module";
 import { QRDecodeResult, QRDecodeOptions } from "./types.js";
+
+// pngjs / jpeg-js / jsqr are optional peer dependencies (only needed for
+// image decoding). They are loaded lazily so the generator path works
+// in a default install without them.
+const requireFn = createRequire(import.meta.url);
+
+function loadPng(): any {
+  try {
+    const m: any = requireFn("pngjs");
+    return m.PNG || m.default?.PNG || m;
+  } catch {
+    throw new Error("QR image decoding requires the optional peer dependency 'pngjs'. Install it with: npm install pngjs");
+  }
+}
+
+function loadJpegDecode(): (buffer: Buffer, opts: any) => any {
+  try {
+    const m: any = requireFn("jpeg-js");
+    const dec = m.decode || m.default?.decode || m.default;
+    if (typeof dec !== "function") throw new Error("bad jpeg-js module");
+    return dec;
+  } catch {
+    throw new Error("QR image decoding requires the optional peer dependency 'jpeg-js'. Install it with: npm install jpeg-js");
+  }
+}
+
+async function loadJsQR(): Promise<any> {
+  try {
+    const m: any = await import("jsqr");
+    return m.default || m;
+  } catch {
+    throw new Error("QR image decoding requires the optional peer dependency 'jsqr'. Install it with: npm install jsqr");
+  }
+}
 
 /**
  * Parses raw image buffer (PNG, JPEG, or raw RGBA) into width, height, and RGBA pixel data.
@@ -22,6 +54,7 @@ export function parseImageBuffer(buffer: Buffer | Uint8Array): {
     nodeBuf[2] === 0x4e &&
     nodeBuf[3] === 0x47
   ) {
+    const PNG = loadPng();
     const png = PNG.sync.read(nodeBuf);
     return {
       data: new Uint8ClampedArray(png.data),
@@ -37,7 +70,7 @@ export function parseImageBuffer(buffer: Buffer | Uint8Array): {
     nodeBuf[1] === 0xd8 &&
     nodeBuf[2] === 0xff
   ) {
-    const rawJpeg = jpeg.decode(nodeBuf, { useTArray: true });
+    const rawJpeg = loadJpegDecode()(nodeBuf, { useTArray: true });
     return {
       data: new Uint8ClampedArray(rawJpeg.data),
       width: rawJpeg.width,
@@ -47,6 +80,7 @@ export function parseImageBuffer(buffer: Buffer | Uint8Array): {
 
   // Fallback: try parsing with PNG, then JPEG
   try {
+    const PNG = loadPng();
     const png = PNG.sync.read(nodeBuf);
     return {
       data: new Uint8ClampedArray(png.data),
@@ -55,13 +89,15 @@ export function parseImageBuffer(buffer: Buffer | Uint8Array): {
     };
   } catch {
     try {
-      const rawJpeg = jpeg.decode(nodeBuf, { useTArray: true });
+      const rawJpeg = loadJpegDecode()(nodeBuf, { useTArray: true });
       return {
         data: new Uint8ClampedArray(rawJpeg.data),
         width: rawJpeg.width,
         height: rawJpeg.height,
       };
-    } catch {
+    } catch (e: any) {
+      // Preserve the helpful "install optional peer" errors.
+      if (e && /optional peer dependency/.test(e.message || "")) throw e;
       throw new Error("Unsupported image format. Supported formats: PNG, JPEG.");
     }
   }
@@ -86,6 +122,7 @@ export async function decodeQR(
   }
 
   const { data, width, height } = parseImageBuffer(buffer);
+  const jsQR = await loadJsQR();
 
   const qr = jsQR(data, width, height, {
     inversionAttempts: options.inversionAttempts || "attemptBoth",

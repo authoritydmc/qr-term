@@ -102,6 +102,8 @@ qr-term "https://github.com" --fg "#00ffff" --bg "#0f172a"
 qr-term "https://github.com" --ecc H
 
 # Decode / scan a QR code image
+# NOTE: image decoding uses optional peer dependencies (pngjs, jpeg-js, jsqr):
+#   npm install pngjs jpeg-js jsqr
 qr-term decode qr.png
 qr-term -d qr.jpg
 cat qr.png | qr-term decode
@@ -130,6 +132,8 @@ await renderQR("https://github.com/authoritydmc/qr-term");
 ```
 
 ### 2. Decode QR Code from Image File or Buffer
+
+> Requires the optional peer dependencies `pngjs`, `jpeg-js`, and `jsqr` (`npm install pngjs jpeg-js jsqr`). Generation works without them.
 ```typescript
 import { decodeQR } from "qr-term";
 
